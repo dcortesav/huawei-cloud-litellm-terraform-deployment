@@ -1,0 +1,6 @@
+## Runtime Generated Files
+.terraform*
+terraform.tfstate*
+
+## Local Environment Files
+terraform.tfvars

@@ -1,0 +1,45 @@
+# ==============================================================================
+# terraform.tfvars template
+#
+# Copy this file to "terraform.tfvars" and fill in the required values:
+#   cp terraform.tfvars.template terraform.tfvars
+#
+# The filled-in file contains secrets: do not commit it to version control.
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# Required
+# ------------------------------------------------------------------------------
+
+# Password to log in to the ECS (root user).
+# 8-26 characters, at least 3 of: uppercase, lowercase, digits, special characters.
+ecs_password = "ChangeMe_1234!"
+
+# Huawei Cloud MaaS API key (created in the MaaS console).
+# Injected as the MAAS_API_KEY environment variable of the liteLLM service on
+# the ECS; the models in config.yaml authenticate against MaaS with it.
+maas_api_key = "your-maas-api-key"
+
+# LiteLLM master key (LITELLM_MASTER_KEY), used for the Admin UI login and the
+# API authentication. Must start with "sk-" and be at most 24 characters.
+litellm_master_key = "sk-Changeme123"
+
+# Single source IP allowed to SSH the ECS (the machine that starts the
+# communication). Accepts a bare IP or a /32 CIDR.
+allowed_source_ip = "203.0.113.10/32"
+
+# ------------------------------------------------------------------------------
+# Optional (defaults shown, uncomment to override)
+# ------------------------------------------------------------------------------
+
+# ECS flavor: s7n.xlarge.2 = 4 vCPUs / 8 GiB.
+#ecs_flavor = "s7n.xlarge.2"
+
+# ECS system disk size, in GB.
+#system_disk_size = 60
+
+# EIP dedicated bandwidth size, in Mbit/s (traffic billing mode).
+#bandwidth_size = 100
+
+# Availability zone for the ECS. Leave empty to use the first available AZ.
+#availability_zone = ""
