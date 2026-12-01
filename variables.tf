@@ -32,7 +32,7 @@ variable "maas_api_key" {
 }
 
 variable "litellm_master_key" {
-  description = "LiteLLM master key (LITELLM_MASTER_KEY environment variable). Used for the Admin UI login and the API authentication. Must start with 'sk-' and be at most 24 characters."
+  description = "LiteLLM master key (LITELLM_MASTER_KEY environment variable). Used for the admin API authentication (bearer token) and break-glass access - not for the Admin UI login. Must start with 'sk-' and be at most 24 characters."
   type        = string
   sensitive   = true
   nullable    = false
@@ -40,6 +40,40 @@ variable "litellm_master_key" {
   validation {
     condition     = length(regexall("^sk-.{1,21}$", var.litellm_master_key)) > 0
     error_message = "The LiteLLM master key must start with 'sk-' and be at most 24 characters in total."
+  }
+}
+
+variable "litellm_ui_username" {
+  description = "Username for the LiteLLM Admin UI login (distinct from the default 'admin')."
+  type        = string
+  default     = "litellm-admin"
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9._@-]{3,64}$", var.litellm_ui_username))
+    error_message = "The UI username must be 3-64 characters: letters, digits, dot, underscore, @ or hyphen."
+  }
+}
+
+variable "litellm_ui_password" {
+  description = "Password for the LiteLLM Admin UI login. Must differ from the master key. 12-128 chars, at least 3 of: uppercase, lowercase, digits, special characters. No double-quote or newline."
+  type        = string
+  sensitive   = true
+  nullable    = false
+
+  validation {
+    condition = (
+      length(var.litellm_ui_password) >= 12 &&
+      length(var.litellm_ui_password) <= 128 &&
+      can(regex("^[^\"\\n\\r]+$", var.litellm_ui_password)) &&
+      (
+        (can(regex("[A-Z]", var.litellm_ui_password)) ? 1 : 0) +
+        (can(regex("[a-z]", var.litellm_ui_password)) ? 1 : 0) +
+        (can(regex("[0-9]", var.litellm_ui_password)) ? 1 : 0) +
+        (can(regex("[^A-Za-z0-9]", var.litellm_ui_password)) ? 1 : 0)
+      ) >= 3
+    )
+    error_message = "The UI password must be 12-128 characters, contain at least 3 of uppercase/lowercase/digit/special, and have no double-quote or newline."
   }
 }
 

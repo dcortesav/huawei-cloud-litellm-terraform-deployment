@@ -206,10 +206,15 @@ resource "huaweicloud_compute_instance" "litellm" {
   mkdir -p "$LITELLM_DIR"
 
   # ---- Secrets ----
-  # MAAS_API_KEY and LITELLM_MASTER_KEY come from the terraform variables,
-  # the database password and the LiteLLM salt key are generated on the ECS.
+  # MAAS_API_KEY, LITELLM_MASTER_KEY and the Admin UI credentials come from
+  # the terraform variables, the database password and the LiteLLM salt key
+  # are generated on the ECS.
   MAAS_API_KEY="${var.maas_api_key}"
   MASTER_KEY="${var.litellm_master_key}"
+  UI_USERNAME="${var.litellm_ui_username}"
+  # The UI password is base64-encoded by terraform and decoded here, so any
+  # special character survives the injection without quoting issues.
+  UI_PASSWORD="$(printf '%s' '${base64encode(var.litellm_ui_password)}' | base64 -d)"
   DB_PASSWORD="$(openssl rand -hex 24)"
   SALT_KEY="LlmSalt-$(openssl rand -hex 12)"
 
@@ -221,6 +226,8 @@ resource "huaweicloud_compute_instance" "litellm" {
   DATABASE_URL=postgresql://llmproxy:$DB_PASSWORD@db:5432/litellm
   STORE_MODEL_IN_DB=True
   MAAS_API_KEY=$MAAS_API_KEY
+  UI_USERNAME=$UI_USERNAME
+  UI_PASSWORD="$UI_PASSWORD"
   ENVEOF
   chmod 600 "$LITELLM_DIR/.env"
 

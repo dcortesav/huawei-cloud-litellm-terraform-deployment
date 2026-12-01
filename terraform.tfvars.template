@@ -20,9 +20,17 @@ ecs_password = "ChangeMe_1234!"
 # the ECS; the models in config.yaml authenticate against MaaS with it.
 maas_api_key = "your-maas-api-key"
 
-# LiteLLM master key (LITELLM_MASTER_KEY), used for the Admin UI login and the
-# API authentication. Must start with "sk-" and be at most 24 characters.
+# LiteLLM master key (LITELLM_MASTER_KEY), used for the admin API authentication
+# (bearer token) and break-glass access - not for the Admin UI login.
+# Must start with "sk-" and be at most 24 characters.
 litellm_master_key = "sk-Changeme123"
+
+# Username for the LiteLLM Admin UI login (distinct from "admin").
+litellm_ui_username = "litellm-admin"
+
+# Password for the LiteLLM Admin UI login. Must differ from the master key.
+# 12-128 characters, at least 3 of: uppercase, lowercase, digits, special chars.
+litellm_ui_password = "ChangeMe_UiPass_123!"
 
 # Single source IP allowed to SSH the ECS (the machine that starts the
 # communication). Accepts a bare IP or a /32 CIDR.

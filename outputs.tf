@@ -29,6 +29,8 @@ output "access_info" {
   Wait ~10 minutes for the bootstrap to complete (log on the ECS: /var/log/litellm-bootstrap.log), then:
 
   Admin UI:   http://${huaweicloud_vpc_eip.eip.address}:4000/ui
+              login with "${var.litellm_ui_username}" and the litellm_ui_password
+              from your tfvars (not the master key)
   API:        http://${huaweicloud_vpc_eip.eip.address}:4000/v1/chat/completions
   Health:     http://${huaweicloud_vpc_eip.eip.address}:4000/health/liveliness
 
