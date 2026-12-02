@@ -63,10 +63,6 @@ resource "huaweicloud_vpc_subnet" "subnet" {
 #   - All IPv4 egress so the ECS reaches the NAT gateway (SNAT) and, through
 #     it, the Huawei Cloud MaaS service. Security groups are stateful, so the
 #     reply traffic of every allowed flow is permitted automatically.
-#
-# NOTE: no ICMP (ping) rule is defined on purpose: the public NAT gateway DNAT
-# only supports TCP/UDP/all-port rules, so ping through the EIP is not possible
-# in this architecture anyway.
 # ==============================================================================
 
 resource "huaweicloud_networking_secgroup" "litellm_sg" {
@@ -151,8 +147,7 @@ resource "huaweicloud_nat_snat_rule" "maas" {
 # ==============================================================================
 # ECS: s7n.xlarge.2 (4 vCPUs, 8 GiB), 60 GB system disk, Ubuntu public image,
 # password login, pay-per-use. The user_data installs Docker and deploys the
-# liteLLM proxy (with its PostgreSQL database, no Prometheus) configured with
-# references/config.yaml.
+# liteLLM proxy with its PostgreSQL database and models from Huawei Cloud MaaS
 # ==============================================================================
 
 resource "huaweicloud_compute_instance" "litellm" {
@@ -236,118 +231,100 @@ resource "huaweicloud_compute_instance" "litellm" {
   # ============================================================================
   # LiteLLM Proxy Configuration
   # ----------------------------------------------------------------------------
-  # Models: GLM-5.1, GLM-5.2, GLM-5.3 via Huawei Cloud MaaS (Model as a Service)
+  # Models: GLM-5.3 and DeepSeek V4.1 Flash 1017 via Huawei Cloud MaaS
   #
   # Prerequisites:
-  #   1. Subscribe to the GLM models in the Huawei Cloud MaaS console
+  #   1. Subscribe to the models in the Huawei Cloud MaaS console
   #      (Model Inference > Real-Time Inference > Built-in Services).
   #   2. Create a MaaS API key in the Huawei Cloud console.
   #   3. Set the API key as an environment variable:
   #        MAAS_API_KEY=<your-maas-api-key>
-  #      (Add it to your .env file — a blank entry has been added there for you.)
   #
-  # Endpoint (OpenAI-compatible):
-  #   https://api-ap-southeast-1.modelarts-maas.com/openai/v1
+  # Endpoints (Huawei Cloud MaaS, same service endpoint ap-southeast-1):
+  #   OpenAI-compatible:    https://api-ap-southeast-1.modelarts-maas.com/openai/v1
+  #   Anthropic-compatible: https://api-ap-southeast-1.modelarts-maas.com/anthropic
+  #     (Claude Code talks the Anthropic Messages API; LiteLLM's anthropic/
+  #      provider appends /v1/messages, i.e. .../anthropic/v1/messages.)
   # Supported region: CN-Hong Kong  (service endpoint: ap-southeast-1)
   # ============================================================================
 
   model_list:
     # ===========================================================================
-    # GLM-5.3 — Lowest thinking effort (thinking CANNOT be disabled for this model)
-    #   Context: 1M | Max input: 1M | Max output: 128K | Max CoT: 128K
-    #   Default rate limits: TPM 2,000,000 | RPM 100
-    #
-    #   GLM-5.3 forces deep thinking on — setting thinking to "disabled" returns
-    #   an error. The reasoning_effort parameter controls the depth instead:
-    #     "low"  — mild inference   (lowest effort, only supported by GLM-5.3)
-    #     "high" — enhanced inference
-    #     "max"  — deep inference   (default)
-    # ===========================================================================
-    - model_name: glm-5.3-low-effort
-      litellm_params:
-        model: openai/glm-5.3
-        api_base: https://api-ap-southeast-1.modelarts-maas.com/openai/v1
-        api_key: os.environ/MAAS_API_KEY
-
-        # ── Rate limits (adjust as needed) ──
-        tpm: 2000000              # Tokens per minute  (Huawei default: 2,000,000)
-        rpm: 100                  # Requests per minute (Huawei default: 100)
-
-        # ── Max output tokens ──
-        # NOTE: Do NOT set max_tokens here. OpenCode sends max_completion_tokens
-        # in the request body, and having both causes a 400 error from MaaS.
-        # The per-request output limit is controlled by limit.output in opencode.jsonc.
-        # The model's max capability is declared in model_info.max_output_tokens below.
-
-        # ── Thinking control: lowest possible effort ──
-        extra_body:
-          reasoning_effort: low   # Lowest thinking effort (thinking is always on for GLM-5.3)
-
-      model_info:
-        max_input_tokens: 1048576 # 1M — max input tokens the model accepts
-        max_output_tokens: 131072 # 128K — max output tokens the model can produce
-
-    # ===========================================================================
-    # GLM-5.3 — Default thinking effort (deep inference)
-    #   Context: 1M | Max input: 1M | Max output: 128K | Max CoT: 128K
-    #   Default rate limits: TPM 2,000,000 | RPM 100
+    # GLM-5.3 via Huawei MaaS (OpenAI-compatible endpoint)
+    #   Context 1M | max output 128K | thinking is ALWAYS on for GLM-5.3 and
+    #   cannot be disabled; instead it accepts reasoning_effort levels:
+    #     low | high | max
+    #   Reasoning effort is chosen per request by the client (OpenCode / Claude
+    #   Code). It is NOT pinned on the deployment, so one model entry is enough.
+    #   NOTE: do not set max_tokens here — OpenCode sends max_completion_tokens
+    #   and providing both causes a 400 from MaaS; output limit goes via
+    #   opencode.jsonc limit.output.
     # ===========================================================================
     - model_name: glm-5.3
       litellm_params:
         model: openai/glm-5.3
         api_base: https://api-ap-southeast-1.modelarts-maas.com/openai/v1
         api_key: os.environ/MAAS_API_KEY
-
-        # ── Rate limits (adjust as needed) ──
-        tpm: 2000000              # Tokens per minute  (Huawei default: 2,000,000)
-        rpm: 100                  # Requests per minute (Huawei default: 100)
-
+        tpm: 2000000
+        rpm: 100
       model_info:
-        max_input_tokens: 1048576 # 1M — max input tokens the model accepts
-        max_output_tokens: 131072 # 128K — max output tokens the model can produce
+        max_input_tokens: 1048576
+        max_output_tokens: 131072
+        supports_reasoning: true
+        reasoning_effort_levels: ["low", "high", "max"]
 
     # ===========================================================================
-    # DeepSeek V4.1-Flash-1017
-    #   Context: 1M | Max input: 1M | Max output: 384K | Max CoT: 96K
-    #   Default rate limits: TPM 2,000,000 | RPM 100
+    # DeepSeek V4.1-Flash-1017 via Huawei MaaS (OpenAI-compatible endpoint)
+    #   Context 1M | max output 384K | vision. Reasoning effort chosen per
+    #   request by the client. Confirm the accepted levels with MaaS.
     # ===========================================================================
     - model_name: deepseek-v4.1-flash-1017
       litellm_params:
         model: openai/deepseek-v4.1-flash-1017
         api_base: https://api-ap-southeast-1.modelarts-maas.com/openai/v1
         api_key: os.environ/MAAS_API_KEY
-
-        # ── Rate limits (adjust as needed) ──
-        tpm: 2000000              # Tokens per minute  (Huawei default: 2,000,000)
-        rpm: 100                  # Requests per minute (Huawei default: 100)
-
+        tpm: 2000000
+        rpm: 100
       model_info:
-        max_input_tokens: 1048576 # 1M — max input tokens the model accepts
-        max_output_tokens: 393216 # 384K — max output tokens the model can produce
-        supports_vision: true   # Model supports vision input (images, video, etc.)
+        max_input_tokens: 1048576
+        max_output_tokens: 393216
+        supports_vision: true
+        supports_reasoning: true
+        reasoning_effort_levels: ["none", "low", "high"]
 
     # ===========================================================================
-    # DeepSeek V4.1-Flash-1017 - Low Thinking Effort
-    #   Context: 1M | Max input: 1M | Max output: 384K | Max CoT: 96K
-    #   Default rate limits: TPM 2,000,000 | RPM 100
+    # Claude Code — Anthropic-native deployments (Huawei MaaS /anthropic)
+    #   Claude Code calls {ANTHROPIC_BASE_URL}/v1/messages; the anthropic/
+    #   provider appends /v1/messages -> .../anthropic/v1/messages. Effort is
+    #   controlled from Claude Code (modelSettings.effortLevel / /effort) and
+    #   forwarded natively. One deployment per hosted model.
     # ===========================================================================
-    - model_name: deepseek-v4.1-flash-1017-low-effort
+    - model_name: glm-5.3-anthropic
       litellm_params:
-        model: openai/deepseek-v4.1-flash-1017
-        api_base: https://api-ap-southeast-1.modelarts-maas.com/openai/v1
+        model: anthropic/glm-5.3
+        api_base: https://api-ap-southeast-1.modelarts-maas.com/anthropic
         api_key: os.environ/MAAS_API_KEY
-
-        # ── Rate limits (adjust as needed) ──
-        tpm: 2000000              # Tokens per minute  (Huawei default: 2,000,000)
-        rpm: 100                  # Requests per minute (Huawei default: 100)
-        # ── Thinking control: lowest possible effort ──
-        extra_body:
-          reasoning_effort: low   # Lowest thinking effort
-
+        tpm: 2000000
+        rpm: 100
       model_info:
-        max_input_tokens: 1048576 # 1M — max input tokens the model accepts
-        max_output_tokens: 393216 # 384K — max output tokens the model can produce
-        supports_vision: true   # Model supports vision input (images, video, etc.)
+        max_input_tokens: 1048576
+        max_output_tokens: 131072
+        supports_reasoning: true
+        reasoning_effort_levels: ["low", "high", "max"]
+
+    - model_name: deepseek-v4.1-flash-1017-anthropic
+      litellm_params:
+        model: anthropic/deepseek-v4.1-flash-1017
+        api_base: https://api-ap-southeast-1.modelarts-maas.com/anthropic
+        api_key: os.environ/MAAS_API_KEY
+        tpm: 2000000
+        rpm: 100
+      model_info:
+        max_input_tokens: 1048576
+        max_output_tokens: 393216
+        supports_vision: true
+        supports_reasoning: true
+        reasoning_effort_levels: ["none", "low", "high"]
 
   # ============================================================================
   # LiteLLM module-level settings
@@ -387,6 +364,10 @@ resource "huaweicloud_compute_instance" "litellm" {
         LITELLM_MASTER_KEY: $${LITELLM_MASTER_KEY}
         LITELLM_SALT_KEY: $${LITELLM_SALT_KEY}
         MAAS_API_KEY: $${MAAS_API_KEY}
+        # Forward Claude Code's anthropic-beta headers (1M context, fine-grained
+        # tool streaming, ...) to the native anthropic provider using the latest
+        # mapping published by LiteLLM.
+        LITELLM_ANTHROPIC_BETA_HEADERS_URL: "https://raw.githubusercontent.com/BerriAI/litellm/main/litellm/anthropic_beta_headers_config.json"
       env_file:
         - .env
       volumes:

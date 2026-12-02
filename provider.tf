@@ -4,8 +4,6 @@ terraform {
   required_providers {
     huaweicloud = {
       # Official HuaweiCloud provider. The same provider is also published on
-      # Huawei's own registry as "huawei.com/provider/huaweicloud" - swap the
-      # source below if your network only reaches Huawei's registry.
       source  = "huaweicloud/huaweicloud"
       version = ">= 1.60.0"
     }

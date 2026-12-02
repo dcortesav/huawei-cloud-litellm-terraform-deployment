@@ -1,6 +1,5 @@
 # ==============================================================================
 # Required variables - fill them in terraform.tfvars
-# (see terraform.tfvars.template)
 # ==============================================================================
 
 variable "ecs_password" {
@@ -38,7 +37,10 @@ variable "litellm_master_key" {
   nullable    = false
 
   validation {
-    condition     = length(regexall("^sk-.{1,21}$", var.litellm_master_key)) > 0
+    condition     = (
+      length(regexall("^sk-.{1,21}$", var.litellm_master_key)) > 0 &&
+      length(var.litellm_master_key) <= 24
+    )
     error_message = "The LiteLLM master key must start with 'sk-' and be at most 24 characters in total."
   }
 }
