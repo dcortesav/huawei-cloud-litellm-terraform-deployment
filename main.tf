@@ -345,6 +345,7 @@ resource "huaweicloud_compute_instance" "litellm" {
   # ============================================================================
   general_settings:
     master_key: os.environ/LITELLM_MASTER_KEY
+    store_prompts_in_spend_logs: true
   CFGEOF
 
   # ---- Generate docker-compose.yaml (LiteLLM + PostgreSQL, no Prometheus) ----
