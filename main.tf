@@ -235,10 +235,7 @@ resource "huaweicloud_compute_instance" "litellm" {
   #
   # Prerequisites:
   #   1. Subscribe to the models in the Huawei Cloud MaaS console
-  #      (Model Inference > Real-Time Inference > Built-in Services).
   #   2. Create a MaaS API key in the Huawei Cloud console.
-  #   3. Set the API key as an environment variable:
-  #        MAAS_API_KEY=<your-maas-api-key>
   #
   # Endpoints (Huawei Cloud MaaS, same service endpoint ap-southeast-1):
   #   OpenAI-compatible:    https://api-ap-southeast-1.modelarts-maas.com/openai/v1
@@ -276,7 +273,7 @@ resource "huaweicloud_compute_instance" "litellm" {
     # ===========================================================================
     # DeepSeek V4.1-Flash-1017 via Huawei MaaS (OpenAI-compatible endpoint)
     #   Context 1M | max output 384K | vision. Reasoning effort chosen per
-    #   request by the client. Confirm the accepted levels with MaaS.
+    #   request by the client. Accepted reasoning levels: none | low | high
     # ===========================================================================
     - model_name: deepseek-v4.1-flash-1017
       litellm_params:

@@ -26,7 +26,7 @@ output "nat_gateway_id" {
 output "access_info" {
   description = "Endpoints and first steps once the deployment is ready."
   value       = <<-EOT
-  Wait ~10 minutes for the bootstrap to complete (log on the ECS: /var/log/litellm-bootstrap.log), then:
+  Wait ~5 minutes for the bootstrap to complete (log on the ECS: /var/log/litellm-bootstrap.log), then:
 
   Admin UI:   http://${huaweicloud_vpc_eip.eip.address}:4000/ui
               login with "${var.litellm_ui_username}" and the litellm_ui_password

@@ -15,7 +15,7 @@
 # 8-26 characters, at least 3 of: uppercase, lowercase, digits, special characters.
 ecs_password = "ChangeMe_1234!"
 
-# Huawei Cloud MaaS API key (created in the MaaS console).
+# Huawei Cloud MaaS API key.
 # Injected as the MAAS_API_KEY environment variable of the liteLLM service on
 # the ECS; the models in config.yaml authenticate against MaaS with it.
 maas_api_key = "your-maas-api-key"
@@ -32,8 +32,8 @@ litellm_ui_username = "litellm-admin"
 # 12-128 characters, at least 3 of: uppercase, lowercase, digits, special chars.
 litellm_ui_password = "ChangeMe_UiPass_123!"
 
-# Single source IP allowed to SSH the ECS (the machine that starts the
-# communication). Accepts a bare IP or a /32 CIDR.
+# Single source IP allowed to SSH the ECS.
+# Accepts a bare IP or a /32 CIDR.
 allowed_source_ip = "203.0.113.10/32"
 
 # ------------------------------------------------------------------------------
